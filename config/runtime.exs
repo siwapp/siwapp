@@ -106,7 +106,7 @@ if config_env() == :prod do
       config :siwapp, Siwapp.Mailer,
         adapter: mailer_adapters,
         cmd_path: System.get_env("MAILER_CMD_PATH"),
-        cmd_args: "-N delay,failure,success",
+        cmd_args: ["-N", "delay,failure,success"],
         qmail: true
 
     mailer == "SMTP" ->
