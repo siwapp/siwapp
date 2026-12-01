@@ -11,16 +11,28 @@ updates:
     directory: "/"
     insecure-external-code-execution: allow
     schedule:
-      interval: "weekly"
+      interval: "daily"
+    groups:
+      patch-updates:
+        update-types:
+          - "patch"
 
   # Update github-actions
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
+    groups:
+      patch-updates:
+        update-types:
+          - "patch"
 
   # Update js packages
   - package-ecosystem: "npm"
     directory: "/api_docs"
     schedule:
-      interval: "weekly"
+      interval: "daily"
+    groups:
+      patch-updates:
+        update-types:
+          - "patch"
