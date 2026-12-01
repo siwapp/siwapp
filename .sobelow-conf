@@ -3,7 +3,7 @@
   private: false,
   skip: true,
   router: nil,
-  exit: 0,
+  exit: false,
   format: "txt",
   out: nil,
   threshold: :low,
