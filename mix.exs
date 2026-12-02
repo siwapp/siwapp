@@ -119,7 +119,7 @@ defmodule Siwapp.MixProject do
       {:jason, "~> 1.4"},
       {:mappable, "~> 0.2.4"},
       {:money, "~> 1.12"},
-      {:pbkdf2_elixir, "~> 2.2"},
+      {:pbkdf2_elixir, "~> 3.0"},
       {:phoenix, "~> 1.8.0"},
       {:phoenix_ecto, "~> 4.5"},
       {:phoenix_html, "~> 4.1"},
