@@ -164,7 +164,7 @@ defmodule Siwapp.MixProject do
         "compile --no-deps-check --force",
         "cmd echo",
         "cmd echo Checking Credo ...",
-        "credo -A --ignore todo --mute-exit-status",
+        "credo --strict",
         "cmd echo",
         "cmd echo Checking Dialyzer ...",
         "dialyzer --quiet-with-result",
