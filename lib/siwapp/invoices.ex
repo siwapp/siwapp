@@ -174,7 +174,10 @@ defmodule Siwapp.Invoices do
     params_keys =
       Invoice.fields() -- [:paid_amount, :paid, :sent_by_email, :number, :recurring_invoice_id]
 
-    new_items_attrs = Enum.map(invoice.items, &take_items_attrs(&1))
+    new_items_attrs =
+      invoice.items
+      |> Enum.with_index()
+      |> Map.new(fn {item, index} -> {"#{index}", take_items_attrs(item)} end)
 
     attrs =
       invoice
@@ -200,6 +203,7 @@ defmodule Siwapp.Invoices do
     item
     |> Map.take(items_keys)
     |> Map.put(:taxes, Enum.map(item.taxes, & &1.name))
+    |> Map.new(fn {key, value} -> {Atom.to_string(key), value} end)
   end
 
   @spec last_payment(Invoice.t()) :: map()
