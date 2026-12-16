@@ -4,6 +4,7 @@ defmodule SiwappWeb.InvoicesLive.EditTest do
 
   import Phoenix.LiveViewTest
   import Siwapp.CommonsFixtures
+  import Siwapp.InvoicesFixtures
   import Siwapp.SettingsFixtures
 
   alias Siwapp.Invoices
@@ -51,5 +52,40 @@ defmodule SiwappWeb.InvoicesLive.EditTest do
       assert [item] = Repo.preload(invoice, items: :taxes).items
       assert Enum.map(item.taxes, & &1.name) == ["VAT"]
     end
+  end
+
+  describe "duplicated invoice" do
+    setup do
+      item = %{quantity: 2, unitary_cost: 10_000, taxes: ["VAT"]}
+
+      %{invoice: invoice_fixture(%{items: [item]})}
+    end
+
+    test "removes a tax as the first interaction", %{conn: conn, invoice: invoice} do
+      {:ok, view, _html} = live(conn, "/invoices/#{invoice.id}/new")
+
+      view |> element(".tag-badge button") |> render_click()
+
+      assert [item] = save_and_get_items(view, invoice)
+      assert item.taxes == []
+      assert {item.quantity, item.unitary_cost} == {2, 10_000}
+    end
+
+    test "adds a tax as the first interaction", %{conn: conn, invoice: invoice} do
+      {:ok, view, _html} = live(conn, "/invoices/#{invoice.id}/new")
+
+      view |> element("#tag-list-0 li", "RETENTION") |> render_click()
+
+      assert [item] = save_and_get_items(view, invoice)
+      assert item.taxes |> Enum.map(& &1.name) |> Enum.sort() == ["RETENTION", "VAT"]
+      assert {item.quantity, item.unitary_cost} == {2, 10_000}
+    end
+  end
+
+  defp save_and_get_items(view, original) do
+    view |> form("#invoice-form") |> render_submit()
+
+    assert [duplicated] = Enum.reject(Invoices.list(), &(&1.id == original.id))
+    Repo.preload(duplicated, items: :taxes).items
   end
 end
