@@ -113,16 +113,27 @@ if config_env() == :prod do
         cmd_args: ["-N", "delay,failure,success"],
         qmail: true
 
+    # SMTP environment variables:
+    # - SMTP_DOMAIN (required): SMTP relay server hostname (e.g. smtp.example.com)
+    # - SMTP_HOST (optional): HELO/EHLO hostname
+    # - SMTP_SSL (default: "true"): "true"/"1" for implicit SSL, otherwise STARTTLS
+    # - SMTP_PORT (default: "465" if SSL, "587" otherwise)
+    # - SMTP_ENABLE_STARTTLS_AUTO (default: "if_available" if SSL, "always" otherwise)
+    # - SMTP_AUTHENTICATION (default: "if_available")
+    # - SMTP_USER / SMTP_PASSWORD (optional): omitted for unauthenticated relays
     mailer == "SMTP" ->
       relay = System.fetch_env!("SMTP_DOMAIN")
-      ssl = System.get_env("SMTP_SSL", "true")
+      ssl = String.downcase(System.get_env("SMTP_SSL", "true")) in ~w(true 1)
+      default_port = if ssl, do: "465", else: "587"
+      default_tls = if ssl, do: "if_available", else: "always"
 
       # gen_smtp uses :sockopts for SSL and :tls_options for STARTTLS
-      certs_key = if ssl == "true", do: :sockopts, else: :tls_options
+      certs_key = if ssl, do: :sockopts, else: :tls_options
 
+      # gen_smtp forces depth: 0 by default, which rejects intermediate CA chains
       certs_opts = [
         verify: :verify_peer,
-        depth: 3,
+        depth: 10,
         cacerts: :public_key.cacerts_get(),
         server_name_indication: String.to_charlist(relay),
         customize_hostname_check: [
@@ -136,9 +147,9 @@ if config_env() == :prod do
           relay: relay,
           no_mx_lookups: true,
           hostname: System.get_env("SMTP_HOST"),
-          port: System.get_env("SMTP_PORT", "465"),
+          port: System.get_env("SMTP_PORT", default_port),
           ssl: ssl,
-          tls: System.get_env("SMTP_ENABLE_STARTTLS_AUTO", "if_available"),
+          tls: System.get_env("SMTP_ENABLE_STARTTLS_AUTO", default_tls),
           auth: System.get_env("SMTP_AUTHENTICATION", "if_available"),
           username: System.get_env("SMTP_USER"),
           password: System.get_env("SMTP_PASSWORD")
