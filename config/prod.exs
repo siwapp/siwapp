@@ -38,7 +38,6 @@ database_url =
 config :siwapp, Siwapp.Repo,
   # socket_options: [:inet6],
   url: database_url,
-  database: "siwapp_prod",
   timeout: 30_000
 
 # Do not print debug messages in production

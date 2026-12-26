@@ -36,6 +36,10 @@ if config_env() == :prod do
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
     queue_target: String.to_integer(System.get_env("QUEUE_TARGET") || "2000")
 
+  if database_url = System.get_env("DATABASE_URL") do
+    config :siwapp, Siwapp.Repo, url: database_url
+  end
+
   # ## Using releases
   #
   # If you are doing OTP releases, you need to instruct Phoenix
@@ -109,17 +113,51 @@ if config_env() == :prod do
         cmd_args: ["-N", "delay,failure,success"],
         qmail: true
 
+    # SMTP environment variables:
+    # - SMTP_DOMAIN (required): SMTP relay server hostname (e.g. smtp.example.com)
+    # - SMTP_HOST (optional): HELO/EHLO hostname
+    # - SMTP_SSL (default: "true"): "true"/"1" for implicit SSL, otherwise STARTTLS
+    # - SMTP_PORT (default: "465" if SSL, "587" otherwise)
+    # - SMTP_ENABLE_STARTTLS_AUTO (default: "if_available" if SSL, "always" otherwise)
+    # - SMTP_AUTHENTICATION (default: "if_available")
+    # - SMTP_USER / SMTP_PASSWORD (optional): omitted for unauthenticated relays
     mailer == "SMTP" ->
-      config :siwapp, Siwapp.Mailer,
-        adapter: mailer_adapters,
-        relay: System.get_env("SMTP_DOMAIN"),
-        username: System.get_env("SMTP_USER"),
-        password: System.get_env("SMTP_PASSWORD"),
-        ssl: true,
-        tls: System.get_env("SMTP_ENABLE_STARTTLS_AUTO"),
-        auth: System.get_env("SMTP_AUTHENTICATION"),
-        port: System.get_env("SMTP_PORT"),
-        hostname: System.get_env("SMTP_HOST")
+      relay = System.fetch_env!("SMTP_DOMAIN")
+      ssl = String.downcase(System.get_env("SMTP_SSL", "true")) in ~w(true 1)
+      default_port = if ssl, do: "465", else: "587"
+      default_tls = if ssl, do: "if_available", else: "always"
+
+      # gen_smtp uses :sockopts for SSL and :tls_options for STARTTLS
+      certs_key = if ssl, do: :sockopts, else: :tls_options
+
+      # gen_smtp forces depth: 0 by default, which rejects intermediate CA chains
+      certs_opts = [
+        verify: :verify_peer,
+        depth: 10,
+        cacerts: :public_key.cacerts_get(),
+        server_name_indication: String.to_charlist(relay),
+        customize_hostname_check: [
+          match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+        ]
+      ]
+
+      smtp_config =
+        [
+          adapter: mailer_adapters,
+          relay: relay,
+          no_mx_lookups: true,
+          hostname: System.get_env("SMTP_HOST"),
+          port: System.get_env("SMTP_PORT", default_port),
+          ssl: ssl,
+          tls: System.get_env("SMTP_ENABLE_STARTTLS_AUTO", default_tls),
+          auth: System.get_env("SMTP_AUTHENTICATION", "if_available"),
+          username: System.get_env("SMTP_USER"),
+          password: System.get_env("SMTP_PASSWORD")
+        ]
+        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+        |> Keyword.put(certs_key, certs_opts)
+
+      config :siwapp, Siwapp.Mailer, smtp_config
 
     true ->
       config :siwapp, Siwapp.Mailer, adapter: Swoosh.Adapters.Local
